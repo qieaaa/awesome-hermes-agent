@@ -6,7 +6,7 @@ This is a **documentation-only repository** (an "awesome list" of Hermes Agent e
 
 ### Reproducing CI locally
 
-Two GitHub Actions workflows gate every pull request. Both can be run locally.
+Two GitHub Actions workflows check pull requests. Both can be run locally from the repository root.
 
 **`.github/workflows/links.yml`** — link checking with [lychee](https://github.com/lycheeverse/lychee) (pinned to v0.24.2):
 
@@ -18,13 +18,22 @@ lychee --no-progress --accept "200..=204,403,429" --max-concurrency 8 \
 **`.github/workflows/validate.yml`** — core file presence and a secret-pattern scan:
 
 ```bash
-test -f README.md && test -f LICENSE && test -f SECURITY.md \
-  && test -f assets/github-social.svg && test -f assets/system-blueprint.svg
+bash -e <<'BASH'
+test -f README.md
+test -f LICENSE
+test -f SECURITY.md
+test -f assets/github-social.svg
+test -f assets/system-blueprint.svg
 
-grep -REI '(api[_-]?key|sk-[a-zA-Z0-9]{20,}|BEGIN PRIVATE KEY)' README.md CONTRIBUTING.md
+if grep -REI '(api[_-]?key|sk-[a-zA-Z0-9]{20,}|BEGIN PRIVATE KEY)' README.md CONTRIBUTING.md; then
+  echo "Possible secret pattern in docs"
+  exit 1
+fi
+echo "ok"
+BASH
 ```
 
-The `grep` must find **no** matches; CI fails if it does.
+The block runs in a separate Bash process with CI's fail-fast behavior: missing core files or a matching secret pattern cause exit 1; no matches cause exit 0.
 
 ### Additional tools (not part of CI)
 
